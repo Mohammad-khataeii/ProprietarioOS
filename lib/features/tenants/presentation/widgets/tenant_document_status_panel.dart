@@ -30,7 +30,7 @@ class TenantDocumentStatusPanel extends StatelessWidget {
           children: [
             Text('Document review', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
-            if (rows.isEmpty) const Text('Tenant documents look complete in mock mode.'),
+            if (rows.isEmpty) const Text('Tenant documents look complete right now.'),
             for (final row in rows) Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(row),
