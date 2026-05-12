@@ -1,12 +1,15 @@
+import 'package:casaadmin_torino/app/widgets/app_empty_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_loading_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_section_header.dart';
+import 'package:casaadmin_torino/core/models/app_exception.dart';
 import 'package:casaadmin_torino/core/utils/date_formatters.dart';
 import 'package:casaadmin_torino/core/utils/money_formatters.dart';
 import 'package:casaadmin_torino/features/assistant/domain/ai_draft.dart';
 import 'package:casaadmin_torino/features/auth/presentation/providers/auth_providers.dart';
 import 'package:casaadmin_torino/features/costs/presentation/providers/costs_providers.dart';
 import 'package:casaadmin_torino/features/costs/presentation/widgets/cost_card.dart';
+import 'package:casaadmin_torino/features/tickets/domain/maintenance_ticket.dart';
 import 'package:casaadmin_torino/features/tickets/presentation/providers/tickets_providers.dart';
 import 'package:casaadmin_torino/features/tickets/presentation/widgets/ticket_ai_actions_panel.dart';
 import 'package:casaadmin_torino/features/tickets/presentation/widgets/ticket_risk_flags.dart';
@@ -26,21 +29,33 @@ class TicketDetailPage extends ConsumerWidget {
     if (ticketAsync.isLoading || costsAsync.isLoading) {
       return const AppLoadingState();
     }
-    if (ticketAsync.hasError || costsAsync.hasError || ticketAsync.value == null) {
+    if (ticketAsync.hasError || costsAsync.hasError) {
       return const AppErrorState(message: 'Could not load ticket detail.');
     }
 
-    final ticket = ticketAsync.value!;
+    final ticket = ticketAsync.valueOrNull;
+    if (ticket == null) {
+      return const AppEmptyState(
+        title: 'Ticket not found',
+        message: 'This ticket record could not be found.',
+      );
+    }
     final linkedCosts = costsAsync.value!.where((item) => item.ticketId == ticketId).toList();
 
     Future<void> generate(
       Future<AiDraft> Function() action,
       String successMessage,
     ) async {
-      await action();
-      ref.read(assistantRefreshProvider.notifier).state++;
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(successMessage)));
+      try {
+        await action();
+        ref.read(assistantRefreshProvider.notifier).state++;
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(successMessage)));
+        }
+      } on AppException catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+        }
       }
     }
 
@@ -54,14 +69,47 @@ class TicketDetailPage extends ConsumerWidget {
             spacing: 8,
             children: [
               FilledButton.tonal(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Status update flow can be expanded next.')),
-                ),
+                onPressed: () async {
+                  final selectedStatus = await showModalBottomSheet<TicketStatus>(
+                    context: context,
+                    builder: (context) => SafeArea(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final status in TicketStatus.values)
+                            ListTile(
+                              title: Text(status.label),
+                              onTap: () => Navigator.of(context).pop(status),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                  if (selectedStatus == null) return;
+                  try {
+                    await ref.read(ticketsRepositoryProvider).updateTicketStatus(
+                          ticketId,
+                          selectedStatus,
+                        );
+                    ref.read(ticketsRefreshProvider.notifier).state++;
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Ticket status updated to ${selectedStatus.label}.')),
+                      );
+                    }
+                  } on AppException catch (error) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error.message)),
+                      );
+                    }
+                  }
+                },
                 child: const Text('Update status'),
               ),
               FilledButton.tonal(
                 onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Attachment upload can be connected next.')),
+                  const SnackBar(content: Text('Attachment upload is coming in the Supabase version.')),
                 ),
                 child: const Text('Add attachment'),
               ),
@@ -143,16 +191,22 @@ class TicketDetailPage extends ConsumerWidget {
         const SizedBox(height: 16),
         const AppSectionHeader(title: 'Linked costs'),
         const SizedBox(height: 12),
-        ...linkedCosts.map((cost) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: CostCard(cost: cost),
-            )),
+        if (linkedCosts.isEmpty)
+          const AppEmptyState(
+            title: 'No linked costs',
+            message: 'Add repair or admin costs when the financial picture becomes clearer.',
+          )
+        else
+          ...linkedCosts.map((cost) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: CostCard(cost: cost),
+              )),
         const SizedBox(height: 16),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Text(
-              'Attachments placeholder: ${ticket.attachmentCount} files linked in mock mode.',
+              '${ticket.attachmentCount} attachments are tracked in metadata only in this build.',
             ),
           ),
         ),

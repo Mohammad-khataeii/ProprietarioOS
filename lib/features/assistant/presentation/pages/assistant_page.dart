@@ -1,4 +1,5 @@
 import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
+import 'package:casaadmin_torino/app/widgets/app_empty_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_loading_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_section_header.dart';
 import 'package:casaadmin_torino/features/assistant/domain/ai_draft.dart';
@@ -7,6 +8,8 @@ import 'package:casaadmin_torino/features/assistant/presentation/widgets/ai_draf
 import 'package:casaadmin_torino/features/assistant/presentation/widgets/assistant_action_card.dart';
 import 'package:casaadmin_torino/features/assistant/presentation/widgets/assistant_disclaimer.dart';
 import 'package:casaadmin_torino/features/auth/presentation/providers/auth_providers.dart';
+import 'package:casaadmin_torino/features/properties/presentation/providers/properties_providers.dart';
+import 'package:casaadmin_torino/features/tickets/presentation/providers/tickets_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,7 +19,8 @@ class AssistantPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final draftsAsync = ref.watch(recentAiDraftsProvider);
-    final db = ref.watch(mockDatabaseProvider);
+    final ticketsAsync = ref.watch(ticketsProvider);
+    final propertiesAsync = ref.watch(propertiesProvider);
 
     Future<void> createDraft(Future<AiDraft> Function() action, String message) async {
       await action();
@@ -29,7 +33,24 @@ class AssistantPage extends ConsumerWidget {
     return draftsAsync.when(
       loading: () => const AppLoadingState(),
       error: (error, _) => AppErrorState(message: error.toString()),
-      data: (drafts) => ListView(
+      data: (drafts) {
+        if (ticketsAsync.isLoading || propertiesAsync.isLoading) {
+          return const AppLoadingState(message: 'Loading assistant context...');
+        }
+        if (ticketsAsync.hasError || propertiesAsync.hasError) {
+          return const AppErrorState(message: 'Could not load assistant context.');
+        }
+
+        final tickets = ticketsAsync.valueOrNull ?? const [];
+        final properties = propertiesAsync.valueOrNull ?? const [];
+        if (tickets.isEmpty || properties.isEmpty) {
+          return const AppEmptyState(
+            title: 'Assistant needs a live record',
+            message: 'Create at least one property and one ticket before generating admin drafts.',
+          );
+        }
+
+        return ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const AppSectionHeader(
@@ -50,7 +71,7 @@ class AssistantPage extends ConsumerWidget {
                   buttonLabel: 'Create draft',
                   onPressed: () => createDraft(
                     () => ref.read(assistantRepositoryProvider).generateTenantReply(
-                          ticketId: db.tickets.first.id,
+                          ticketId: tickets.first.id,
                           tone: AiTone.friendly,
                           language: 'English',
                         ),
@@ -64,7 +85,7 @@ class AssistantPage extends ConsumerWidget {
                   buttonLabel: 'Create draft',
                   onPressed: () => createDraft(
                     () => ref.read(assistantRepositoryProvider).generateContractorMessage(
-                          ticketId: db.tickets.first.id,
+                          ticketId: tickets.first.id,
                           tone: AiTone.neutral,
                           language: 'English',
                         ),
@@ -78,7 +99,7 @@ class AssistantPage extends ConsumerWidget {
                   buttonLabel: 'Create draft',
                   onPressed: () => createDraft(
                     () => ref.read(assistantRepositoryProvider).generatePecMessage(
-                          ticketId: db.tickets.first.id,
+                          ticketId: tickets.first.id,
                           tone: AiTone.formal,
                           language: 'Italian',
                         ),
@@ -92,7 +113,7 @@ class AssistantPage extends ConsumerWidget {
                   buttonLabel: 'Create draft',
                   onPressed: () => createDraft(
                     () => ref.read(assistantRepositoryProvider).generateRegisteredLetterText(
-                          ticketId: db.tickets.first.id,
+                          ticketId: tickets.first.id,
                           tone: AiTone.formal,
                           language: 'Italian',
                         ),
@@ -106,7 +127,7 @@ class AssistantPage extends ConsumerWidget {
                   buttonLabel: 'Create draft',
                   onPressed: () => createDraft(
                     () => ref.read(assistantRepositoryProvider).generateEvidenceSummary(
-                          ticketId: db.tickets[10].id,
+                          ticketId: tickets.last.id,
                           language: 'English',
                         ),
                     'Missing document summary created.',
@@ -119,7 +140,7 @@ class AssistantPage extends ConsumerWidget {
                   buttonLabel: 'Create draft',
                   onPressed: () => createDraft(
                     () => ref.read(assistantRepositoryProvider).generateAccountantSummary(
-                          propertyId: db.properties.last.id,
+                          propertyId: properties.last.id,
                           language: 'English',
                         ),
                     'Accountant summary created.',
@@ -149,7 +170,8 @@ class AssistantPage extends ConsumerWidget {
                 child: AiDraftCard(draft: draft),
               )),
         ],
-      ),
+      );
+      },
     );
   }
 }

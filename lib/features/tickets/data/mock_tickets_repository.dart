@@ -1,4 +1,5 @@
 import 'package:casaadmin_torino/core/mock/mock_database.dart';
+import 'package:casaadmin_torino/core/models/app_exception.dart';
 import 'package:casaadmin_torino/features/tickets/data/tickets_repository.dart';
 import 'package:casaadmin_torino/features/tickets/domain/create_ticket_input.dart';
 import 'package:casaadmin_torino/features/tickets/domain/maintenance_ticket.dart';
@@ -63,6 +64,9 @@ class MockTicketsRepository implements TicketsRepository {
     TicketStatus status,
   ) async {
     final index = database.tickets.indexWhere((item) => item.id == ticketId);
+    if (index < 0) {
+      throw AppException('Ticket $ticketId not found.');
+    }
     final updated = database.tickets[index].copyWith(
       status: status,
       resolvedAt: status == TicketStatus.resolved ? DateTime.now() : null,

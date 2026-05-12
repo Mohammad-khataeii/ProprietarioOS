@@ -8,3 +8,12 @@ final tenantsProvider = FutureProvider(
 final tenantByIdProvider = FutureProvider.family(
   (ref, String tenantId) => ref.watch(tenantsRepositoryProvider).getTenantById(tenantId),
 );
+
+final tenantsForUnitProvider = FutureProvider.family(
+  (ref, String unitId) => ref.watch(tenantsRepositoryProvider).getTenantsForUnit(unitId),
+);
+
+final tenantsForPropertyProvider = FutureProvider.family(
+  (ref, String propertyId) =>
+      ref.watch(tenantsRepositoryProvider).getTenantsForProperty(propertyId),
+);

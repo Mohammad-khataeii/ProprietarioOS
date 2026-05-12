@@ -1,6 +1,11 @@
 import 'package:casaadmin_torino/app/widgets/app_section_header.dart';
+import 'package:casaadmin_torino/app/widgets/app_loading_state.dart';
+import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
+import 'package:casaadmin_torino/core/models/app_exception.dart';
+import 'package:casaadmin_torino/features/properties/domain/rental_unit.dart';
 import 'package:casaadmin_torino/features/auth/presentation/providers/auth_providers.dart';
 import 'package:casaadmin_torino/features/properties/presentation/providers/properties_providers.dart';
+import 'package:casaadmin_torino/features/tenants/domain/tenant.dart';
 import 'package:casaadmin_torino/features/tenants/presentation/providers/tenants_providers.dart';
 import 'package:casaadmin_torino/features/tickets/domain/create_ticket_input.dart';
 import 'package:casaadmin_torino/features/tickets/domain/maintenance_ticket.dart';
@@ -27,6 +32,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   TicketPriority? priority;
   DateTime? dueDate;
   final selectedRiskFlags = <TicketRiskFlag>{};
+  bool isSubmitting = false;
 
   @override
   void dispose() {
@@ -40,21 +46,27 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   Widget build(BuildContext context) {
     final landlordAsync = ref.watch(currentLandlordProvider);
     final propertiesAsync = ref.watch(propertiesProvider);
-    final tenantsAsync = ref.watch(tenantsProvider);
+    final AsyncValue<List<RentalUnit>> unitsAsync = propertyId == null
+        ? const AsyncData(<RentalUnit>[])
+        : ref.watch(unitsForPropertyProvider(propertyId!));
+    final AsyncValue<List<Tenant>> tenantOptionsAsync = unitId != null
+        ? ref.watch(tenantsForUnitProvider(unitId!))
+        : propertyId != null
+            ? ref.watch(tenantsForPropertyProvider(propertyId!))
+            : const AsyncData(<Tenant>[]);
 
-    if (landlordAsync.isLoading || propertiesAsync.isLoading || tenantsAsync.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+    if (landlordAsync.isLoading || propertiesAsync.isLoading) {
+      return const AppLoadingState(message: 'Loading ticket form...');
     }
 
-    final landlord = landlordAsync.value!;
-    final properties = propertiesAsync.value!;
-    final tenants = tenantsAsync.value!;
-    final units = ref.watch(mockDatabaseProvider).units
-        .where((item) => propertyId == null || item.propertyId == propertyId)
-        .toList();
-    final propertyTenants = tenants
-        .where((item) => unitId == null ? true : item.unitId == unitId)
-        .toList();
+    if (landlordAsync.hasError || propertiesAsync.hasError) {
+      return const AppErrorState(message: 'Could not load the ticket form.');
+    }
+
+    final landlord = landlordAsync.requireValue;
+    final properties = propertiesAsync.requireValue;
+    final units = unitsAsync.valueOrNull ?? const <RentalUnit>[];
+    final tenantOptions = tenantOptionsAsync.valueOrNull ?? const <Tenant>[];
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -103,6 +115,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                     decoration: const InputDecoration(labelText: 'Unit'),
                     items: units
                         .map((unit) => DropdownMenuItem(value: unit.id, child: Text(unit.name)))
+                        .cast<DropdownMenuItem<String>>()
                         .toList(),
                     onChanged: (value) => setState(() {
                       unitId = value;
@@ -113,8 +126,9 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                   DropdownButtonFormField<String>(
                     initialValue: tenantId,
                     decoration: const InputDecoration(labelText: 'Tenant (optional)'),
-                    items: propertyTenants
+                    items: tenantOptions
                         .map((tenant) => DropdownMenuItem(value: tenant.id, child: Text(tenant.fullName)))
+                        .cast<DropdownMenuItem<String>>()
                         .toList(),
                     onChanged: (value) => setState(() => tenantId = value),
                   ),
@@ -191,33 +205,54 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: FilledButton(
-                      onPressed: () async {
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
                         if (!_formKey.currentState!.validate()) return;
-                        await ref.read(ticketsRepositoryProvider).createTicket(
-                              CreateTicketInput(
-                                landlordId: landlord.id,
-                                propertyId: propertyId!,
-                                unitId: unitId,
-                                tenantId: tenantId,
-                                title: _titleController.text.trim(),
-                                description: _descriptionController.text.trim(),
-                                category: category!,
-                                priority: priority!,
-                                dueDate: dueDate,
-                                estimatedCost: double.tryParse(_estimatedCostController.text.trim()),
-                                riskFlags: selectedRiskFlags.toList(),
-                                source: TicketSource.manual,
-                              ),
+                        setState(() => isSubmitting = true);
+                        try {
+                          await ref.read(ticketsRepositoryProvider).createTicket(
+                                CreateTicketInput(
+                                  landlordId: landlord.id,
+                                  propertyId: propertyId!,
+                                  unitId: unitId,
+                                  tenantId: tenantId,
+                                  title: _titleController.text.trim(),
+                                  description: _descriptionController.text.trim(),
+                                  category: category!,
+                                  priority: priority!,
+                                  dueDate: dueDate,
+                                  estimatedCost: double.tryParse(_estimatedCostController.text.trim()),
+                                  riskFlags: selectedRiskFlags.toList(),
+                                  source: TicketSource.manual,
+                                ),
+                              );
+                          ref.read(ticketsRefreshProvider.notifier).state++;
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Ticket created.')),
                             );
-                        ref.read(ticketsRefreshProvider.notifier).state++;
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Ticket created in mock mode.')),
-                          );
-                          context.go('/tickets');
+                            context.go('/tickets');
+                          }
+                        } on AppException catch (error) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(error.message)),
+                            );
+                          }
+                        } finally {
+                          if (mounted) {
+                            setState(() => isSubmitting = false);
+                          }
                         }
                       },
-                      child: const Text('Create ticket'),
+                      child: isSubmitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Create ticket'),
                     ),
                   ),
                 ],

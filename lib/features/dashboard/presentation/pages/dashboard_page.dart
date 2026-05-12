@@ -34,9 +34,33 @@ class DashboardPage extends ConsumerWidget {
             spacing: 12,
             runSpacing: 12,
             children: [
-              _InfoCard('3 tickets need attention', '${summary.urgentTickets} urgent or overdue items across active properties.'),
-              _InfoCard('2 tenant documents need review', '${summary.tenantsWithMissingDocuments} tenant files need a closer check.'),
-              _InfoCard('Drafts waiting for review', '${summary.pendingFormalDrafts} PEC or formal drafts are already prepared.'),
+              _InfoCard(
+                _countLabel(
+                  summary.ticketsNeedingAttention,
+                  singular: 'ticket needs attention',
+                  plural: 'tickets need attention',
+                  zero: 'No tickets need attention',
+                ),
+                '${summary.urgentTickets} urgent or overdue items across active properties.',
+              ),
+              _InfoCard(
+                _countLabel(
+                  summary.tenantsWithMissingDocuments,
+                  singular: 'tenant document needs review',
+                  plural: 'tenant documents need review',
+                  zero: 'No tenant documents need review',
+                ),
+                '${summary.documentsExpiringSoon} expiring files are already on the radar.',
+              ),
+              _InfoCard(
+                _countLabel(
+                  summary.pendingFormalDrafts,
+                  singular: 'draft is waiting for review',
+                  plural: 'drafts are waiting for review',
+                  zero: 'No drafts are waiting for review',
+                ),
+                '${summary.depositDisputes} deposit disputes and ${summary.unpaidRentItems} payment issues currently tracked.',
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -74,6 +98,17 @@ class DashboardPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+String _countLabel(
+  int count, {
+  required String singular,
+  required String plural,
+  required String zero,
+}) {
+  if (count == 0) return zero;
+  if (count == 1) return '1 $singular';
+  return '$count $plural';
 }
 
 class _InfoCard extends StatelessWidget {

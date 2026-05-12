@@ -67,11 +67,12 @@ class DocumentRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  DocumentStatus get computedStatus {
+  DocumentStatus get computedStatus => computedStatusAt(DateTime.now());
+
+  DocumentStatus computedStatusAt(DateTime referenceDate) {
     if (expiryDate == null) return status;
-    final today = DateTime.now();
-    if (expiryDate!.isBefore(today)) return DocumentStatus.expired;
-    if (expiryDate!.isBefore(today.add(const Duration(days: 30)))) {
+    if (expiryDate!.isBefore(referenceDate)) return DocumentStatus.expired;
+    if (expiryDate!.isBefore(referenceDate.add(const Duration(days: 30)))) {
       return DocumentStatus.expiringSoon;
     }
     return DocumentStatus.valid;

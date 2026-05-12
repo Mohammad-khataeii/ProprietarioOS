@@ -8,6 +8,7 @@ class DashboardSummary {
     required this.activeTenants,
     required this.openTickets,
     required this.urgentTickets,
+    required this.ticketsNeedingAttention,
     required this.heatingUrgentTickets,
     required this.documentsExpiringSoon,
     required this.tenantsWithMissingDocuments,
@@ -26,6 +27,7 @@ class DashboardSummary {
   final int activeTenants;
   final int openTickets;
   final int urgentTickets;
+  final int ticketsNeedingAttention;
   final int heatingUrgentTickets;
   final int documentsExpiringSoon;
   final int tenantsWithMissingDocuments;

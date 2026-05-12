@@ -62,6 +62,7 @@ class MockDashboardRepository implements DashboardRepository {
       activeTenants: database.tenants.where((item) => item.status.name == 'active').length,
       openTickets: openTickets.length,
       urgentTickets: urgentTickets.length,
+      ticketsNeedingAttention: openTickets.where((item) => item.needsAttention).length,
       heatingUrgentTickets: heatingUrgent.length,
       documentsExpiringSoon: expiringDocs,
       tenantsWithMissingDocuments: tenantsWithIssues,

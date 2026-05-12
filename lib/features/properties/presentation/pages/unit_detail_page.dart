@@ -1,3 +1,4 @@
+import 'package:casaadmin_torino/app/widgets/app_empty_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_loading_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_section_header.dart';
@@ -38,7 +39,13 @@ class UnitDetailPage extends ConsumerWidget {
       return const AppErrorState(message: 'Could not load unit detail.');
     }
 
-    final unit = unitAsync.value!;
+    final unit = unitAsync.valueOrNull;
+    if (unit == null) {
+      return const AppEmptyState(
+        title: 'Unit not found',
+        message: 'This unit record could not be found.',
+      );
+    }
     final tenants = tenantsAsync.value!.where((item) => item.unitId == unitId).toList();
     final tickets = ticketsAsync.value!.where((item) => item.unitId == unitId).toList();
     final docs = docsAsync.value!.where((item) => item.unitId == unitId).toList();
@@ -59,7 +66,7 @@ class UnitDetailPage extends ConsumerWidget {
               ),
               FilledButton.tonal(
                 onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Move-in and move-out report flow can be added next.')),
+                  const SnackBar(content: Text('Move-in and move-out report generation is coming in the Supabase version.')),
                 ),
                 child: const Text('Create report'),
               ),
@@ -83,13 +90,19 @@ class UnitDetailPage extends ConsumerWidget {
         const SizedBox(height: 16),
         const AppSectionHeader(title: 'Current tenants'),
         const SizedBox(height: 12),
-        ...tenants.map((tenant) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tenant.fullName),
-              subtitle: Text(tenant.tenantType.label),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/tenants/${tenant.id}'),
-            )),
+        if (tenants.isEmpty)
+          const AppEmptyState(
+            title: 'No tenant assigned',
+            message: 'Assign a tenant when this unit becomes occupied.',
+          )
+        else
+          ...tenants.map((tenant) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tenant.fullName),
+                subtitle: Text(tenant.tenantType.label),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go('/tenants/${tenant.id}'),
+              )),
         const SizedBox(height: 16),
         const AppSectionHeader(title: 'Open tickets'),
         const SizedBox(height: 12),

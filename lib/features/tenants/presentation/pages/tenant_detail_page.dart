@@ -1,3 +1,4 @@
+import 'package:casaadmin_torino/app/widgets/app_empty_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_loading_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_section_header.dart';
@@ -34,7 +35,13 @@ class TenantDetailPage extends ConsumerWidget {
       return const AppErrorState(message: 'Could not load tenant detail.');
     }
 
-    final tenant = tenantAsync.value!;
+    final tenant = tenantAsync.valueOrNull;
+    if (tenant == null) {
+      return const AppEmptyState(
+        title: 'Tenant not found',
+        message: 'This tenant record could not be found.',
+      );
+    }
     final tickets = ticketsAsync.value!.where((item) => item.tenantId == tenantId).toList();
     final documents = documentsAsync.value!.where((item) => item.tenantId == tenantId).toList();
 
@@ -101,10 +108,10 @@ class TenantDetailPage extends ConsumerWidget {
         const SizedBox(height: 16),
         const AppSectionHeader(title: 'Documents'),
         const SizedBox(height: 12),
-        ...documents.map((doc) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: DocumentCard(document: doc),
-            )),
+          ...documents.map((doc) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: DocumentCard(document: doc),
+              )),
         const SizedBox(height: 16),
         const AppSectionHeader(title: 'Activity'),
         const SizedBox(height: 12),

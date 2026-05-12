@@ -71,14 +71,16 @@ class Tenant {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  bool get needsDocumentReview =>
+  bool get needsDocumentReview => needsDocumentReviewAt(DateTime.now());
+
+  bool needsDocumentReviewAt(DateTime referenceDate) =>
       !hasTaxCode ||
       !hasIdDocument ||
       !hasResidencePermit ||
       (residencePermitExpiryDate != null &&
           residencePermitExpiryDate!.isBefore(
-            DateTime.now().add(const Duration(days: 60)),
+            referenceDate.add(const Duration(days: 60)),
           )) ||
       (leaseEndDate != null &&
-          leaseEndDate!.isBefore(DateTime.now().add(const Duration(days: 60))));
+          leaseEndDate!.isBefore(referenceDate.add(const Duration(days: 60))));
 }

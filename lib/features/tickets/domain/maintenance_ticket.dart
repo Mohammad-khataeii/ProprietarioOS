@@ -145,10 +145,11 @@ class MaintenanceTicket {
       riskFlags.contains(TicketRiskFlag.urgentWinterHeating) ||
       riskFlags.contains(TicketRiskFlag.moldHealthRisk);
 
-  bool get needsAttention {
+  bool get needsAttention => needsAttentionAt(DateTime.now());
+
+  bool needsAttentionAt(DateTime referenceDate) {
     if (isClosed) return false;
-    final today = DateTime.now();
-    final overdue = dueDate != null && dueDate!.isBefore(today);
+    final overdue = dueDate != null && dueDate!.isBefore(referenceDate);
     return overdue || isUrgent || (nextAction?.isNotEmpty ?? false);
   }
 

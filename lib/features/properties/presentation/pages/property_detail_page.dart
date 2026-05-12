@@ -1,3 +1,4 @@
+import 'package:casaadmin_torino/app/widgets/app_empty_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_loading_state.dart';
 import 'package:casaadmin_torino/app/widgets/app_section_header.dart';
@@ -41,7 +42,13 @@ class PropertyDetailPage extends ConsumerWidget {
       return const AppErrorState(message: 'Could not load property detail.');
     }
 
-    final property = propertyAsync.value!;
+    final property = propertyAsync.valueOrNull;
+    if (property == null) {
+      return const AppEmptyState(
+        title: 'Property not found',
+        message: 'This property record could not be found.',
+      );
+    }
     final units = unitsAsync.value!;
     final tenants = tenantsAsync.value!;
     final tickets = ticketsAsync.value!.where((ticket) => ticket.propertyId == propertyId).toList();
