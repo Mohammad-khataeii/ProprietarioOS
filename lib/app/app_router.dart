@@ -1,4 +1,5 @@
 import 'package:casaadmin_torino/app/responsive/adaptive_scaffold.dart';
+import 'package:casaadmin_torino/app/widgets/app_error_state.dart';
 import 'package:casaadmin_torino/features/assistant/presentation/pages/assistant_page.dart';
 import 'package:casaadmin_torino/features/costs/presentation/pages/costs_page.dart';
 import 'package:casaadmin_torino/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -70,6 +71,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: '/dashboard',
+    errorBuilder: (context, state) => Scaffold(
+      body: AppErrorState(
+        message: state.error == null ? 'Page not found.' : state.error.toString(),
+      ),
+    ),
     routes: [
       ShellRoute(
         builder: (context, state, child) {
